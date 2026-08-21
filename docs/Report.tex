@@ -1,0 +1,558 @@
+\documentclass[12pt]{article}
+
+%% =============================================================================
+% PACKAGES
+%% =============================================================================
+
+\usepackage[margin=2.54cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{subcaption}
+\usepackage{pdflscape}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{hyperref}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{nicefrac}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+\usepackage{mathptmx}
+
+%% =============================================================================
+% Section headings
+%% =============================================================================
+
+\titleformat{\section}
+{\fontsize{14}{16}\selectfont\bfseries}
+{\thesection}
+{1em}
+{}
+
+\titleformat{\subsection}
+{\fontsize{12.5}{14}\selectfont\bfseries}
+{\thesubsection}
+{1em}
+{}
+
+\titleformat{\subsubsection}
+{\fontsize{11.5}{13}\selectfont\bfseries}
+{\thesubsubsection}
+{1em}
+{}
+
+%% =============================================================================
+% Page layout
+%% =============================================================================
+
+\doublespacing
+\setstretch{1.45}
+
+%% =============================================================================
+% Table column types
+%% =============================================================================
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+%% =============================================================================
+% Hyperlinks
+%% =============================================================================
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=black,
+    pdfauthor={Ethan Schroder},
+    pdftitle={Insurance Customer Segmentation: Classification and Clustering}
+}
+
+%% =============================================================================
+% Boxes
+%% =============================================================================
+
+\newtcolorbox{fixbox}[1]{
+  enhanced,breakable,
+  colback=white,
+  colframe=black,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=10pt,right=10pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+%% =============================================================================
+% Inline code
+%% =============================================================================
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\begin{document}
+\sloppy
+
+%% =============================================================================
+\begin{center}
+\vspace*{4cm}
+{\Huge \bf{Insurance Customer Segmentation: Supervised Classification and Unsupervised Clustering}}\\
+\vspace{2.5cm}
+{\LARGE \bf{ Ethan Schroder }}\\
+\vspace*{6cm}
+
+{\large
+Personal Data Science Portfolio Project \\
+Built on the CoIL 2000 Insurance Company Benchmark Dataset \\
+}
+\end{center}
+
+\newpage
+
+\tableofcontents
+\newpage
+
+%% =============================================================================
+\section{Introduction}
+%% =============================================================================
+
+Insurers need to understand who their customers are and how different groups behave. Customer segmentation can support decisions around marketing, cross-selling, and underwriting, but its value depends on two things: whether the segments can be predicted reliably from available data, and whether they reflect meaningful patterns in the customer base.
+
+This project investigates both questions using a five-class customer segmentation target, \code{Customer_Type}, from an insurance benchmark dataset. The five segments are \emph{Rural \& Low-income}, \emph{Middle-Class Families}, \emph{Seniors \& Retired}, \emph{Young \& Low-income}, and \emph{Wealthy \& Affluent}. Rather than focusing only on predictive performance, the project looks at where the segmentation comes from, which features actually drive it, and whether the same structure can be found without using the target labels.
+
+The analysis is organised into three connected notebooks:
+
+\begin{enumerate}
+\item \textbf{Data exploration and preprocessing} -- the dataset is audited for errors, missing values and inconsistencies before features are encoded and the modelling datasets are created.
+
+\item \textbf{Supervised classification} -- five model families are trained and compared: k-Nearest Neighbors, Support Vector Machines, Decision Tree, Random Forest, and a Keras/TensorFlow neural network. Different approaches to class imbalance and two representations of the insurance-product data are also tested.
+
+\item \textbf{Unsupervised clustering} -- K-Means is used without access to \code{Customer_Type} to test whether the same customer groups emerge naturally from the underlying features.
+\end{enumerate}
+
+The main aim is therefore not simply to find the model with the highest score. The project also checks whether that performance makes sense. Cleaning decisions are supported by explicit data checks, modelling choices are documented, and the classification and clustering results are compared to see whether they tell a consistent story.
+
+The rest of the report follows this pipeline. Section~\ref{sec:dataset} introduces the dataset, Section~\ref{sec:preprocessing} covers data cleaning and feature engineering, and Sections~\ref{sec:classification} and~\ref{sec:clustering} present the supervised and unsupervised analyses. Section~\ref{sec:synthesis} brings the findings together, while Section~\ref{sec:limitations} discusses the main limitations and possible next steps.
+
+
+\newpage
+%% =============================================================================
+\section{Dataset}
+\label{sec:dataset}
+%% =============================================================================
+
+The data is derived from the \emph{Insurance Company Benchmark (CoIL 2000)}
+dataset, originally released for the CoIL 2000 Challenge on customer
+segmentation and response prediction \cite{vanderputten2000coildataset,
+vanderputten2000coilchallenge}. The version used here has been adapted for a
+5-class segmentation task rather than the original challenge's binary
+mobile-home-policy target, and comprises \textbf{5,521 rows and 83 columns}
+before any cleaning: one row per customer (aggregated at the zip-area level,
+following the original dataset's construction), with demographic fields
+(age, household composition, education, social class, income), 21 insurance
+product fields (each with a \emph{contribution band} and a \emph{policy
+count}), and the target segmentation label.
+
+\code{Customer_Type} is meaningfully imbalanced (Figure~\ref{fig:target-dist}):
+\emph{Rural \& Low-income} accounts for 43.1\% of customers, while the
+smallest class, \emph{Wealthy \& Affluent}, makes up only 11.4\%. This
+imbalance directly motivates the class-balancing strategies compared in
+Section~\ref{sec:preprocessing} and shapes how the base rate should be read
+against every cluster-purity figure in Section~\ref{sec:clustering}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/fig_target_distribution.png}
+  \caption{Class distribution of the target variable, \code{Customer_Type}.
+  The most common segment is more than 3.5$\times$ larger than the
+  least common.}
+  \label{fig:target-dist}
+\end{figure}
+
+\newpage
+%% =============================================================================
+\section{Data Cleaning \& Preprocessing}
+\label{sec:preprocessing}
+%% =============================================================================
+
+The first notebook (\code{01_data_exploration_and_preprocessing.ipynb}) handles the cleaning, encoding, and splitting of the dataset. Both downstream notebooks load its exported CSVs rather than repeating this logic, ensuring that the preprocessing decisions remain consistent across the classification and clustering analyses.
+
+\subsection{Data Quality Checks}
+
+The initial analysis identified two distinct issues in the numeric fields. Each was handled differently because the underlying causes were different.
+
+\begin{itemize}
+\item \textbf{A spreadsheet artefact.} The source file stores the ``1--49'' contribution band as the string \code{Jan-49} for a handful of rows. This is a typical Excel auto-formatting issue, where a range-like string has been interpreted as a date. The affected values were corrected when the data were loaded, before any further processing.
+
+\item \textbf{A decimal-shift error.} A small number of \code{Fire_Insurance_Contribution} values exceeded the documented 0--9 bucket-code range (for example, 84.0 instead of 8.4). The values followed a consistent pattern indicating that the decimal point had been shifted one place to the right, so they were divided by 10 rather than treated as outliers or removed.
+\end{itemize}
+
+Boxplots of the numeric fields (Figure~\ref{fig:missing}, left context) showed a large number of apparent ``outliers'' across the demographic columns. However, applying the IQR rule to variables bounded to a 0--9 ordinal percentile scale can flag valid values at the edges of the distribution. For example, most zip areas may have a low percentage of farmers while a smaller number have a much higher, but still valid, percentage. For this reason, the boxplots were used as a diagnostic rather than as an automatic basis for removing observations.
+
+Only \code{Fire_Insurance_Contribution} and \code{Number_of_Houses} contained values outside their documented valid ranges rather than simply at the extreme end of an otherwise valid distribution. These two fields were therefore investigated further, while the remaining demographic variables were left unchanged.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/fig_missing_values.png}
+\caption{Missing values by column. Before imputation, 1,281 missing values were present across 29 of 83 columns, affecting 125 rows (2.3\% of the dataset).}
+\label{fig:missing}
+\end{figure}
+
+\subsection{Integrity Checks \& Missing-Data Imputation}
+
+Each insurance product in the dataset has two related columns: the contribution made to that policy type and the number of policies held. These values should be consistent, since a nonzero contribution implies at least one policy, and a policy count greater than zero should correspond to a nonzero contribution. All 21 contribution/count pairs were therefore checked explicitly by column name rather than by position, avoiding problems if the columns were reordered upstream.
+
+Every pair was consistent wherever both values were known. This made it possible to apply a \emph{zero-implied} rule: if one side of a pair was missing and the other was exactly zero, the missing value was also set to zero.
+\newpage
+The remaining cases, where neither value was zero or both values were missing, were handled using explicit rules rather than a single default imputation:
+
+\begin{itemize}
+\item Where a \textbf{count} was missing but the \textbf{contribution band} narrowed it to a single plausible value (for example, every other customer reporting a ``1--49'' contribution held exactly one policy), that value was imputed.
+
+\item Where a \textbf{contribution} was missing but the \textbf{count} was known, the mean contribution among other customers with the same count was used.
+
+\item A small number of genuinely isolated cases, where there was no comparable customer to use as a reference, were resolved individually, with the reasoning recorded alongside each fix.
+\end{itemize}
+
+After applying the zero-implied rule and the two general imputation rules, 384 missing values remained across 74 rows (1.34\% of the dataset). These rows were dropped, reducing the dataset from 5,521 to \textbf{5,447 rows}, a reduction of approximately 1.3\%.
+
+There were then \textbf{322 exact duplicate rows (5.8\%)}, matching across every column, including the target. Because many fields in this dataset are zip-area demographic aggregates rather than individual-level measurements, different customers from the same area with the same insurance products can legitimately produce identical rows. The duplicates were therefore retained rather than automatically removed, with this decision documented explicitly.
+
+\subsection{Feature Engineering}
+
+\begin{sloppypar}
+\code{Mobile_Home_Policies} -- a categorical restatement of the original CoIL 2000 challenge's binary target, which this project no longer predicts -- was dropped as fully redundant with \code{Number_Mobile_Home_Policies}.
+\end{sloppypar}
+
+Categorical encoding was then applied according to field type. \code{Household_Profile} was one-hot encoded, with one reference category dropped. Banded ordinal fields such as \code{Avg_Age} and the third-party-insurance contribution bands were ordinal-encoded to preserve their natural ordering, which would be lost with one-hot encoding. The target was label-encoded. This resulted in a dataset with 88 columns.
+\newpage
+A correlation screen then identified three pairs of near-duplicate features. Home ownership, health insurance type, and relationship status were each represented twice under different framings. One feature from each pair was removed to avoid redundant, near-perfectly collinear variables. Specifically, \code{Rented_House} and \code{Private_Health_Insurance} were dropped.
+
+Every product's contribution and policy-count columns are strongly correlated by construction. Rather than selecting one representation at the outset, \textbf{two parallel feature-set variants} were created using an explicit, named product-pair mapping. This ensures that the two variants remain aligned with the underlying product columns:
+
+\begin{itemize}
+\item \textbf{Dataset 1 (contribution-based)} -- insurance products are represented by their contribution bands.
+
+\item \textbf{Dataset 2 (count-based)} -- insurance products are represented by policy counts.
+\end{itemize}
+
+Both variants were carried forward into the modelling stages. Comparing the two representations is itself a useful modelling question, and it is addressed independently in Sections~\ref{sec:classification} and~\ref{sec:clustering}.
+
+\subsection{Feature Relevance \& Segment Profiling}
+
+Mutual information \cite{coverthomas2006elements} with the target (Figure~\ref{fig:mi}) identifies \code{Purchasing_Power_Class} as the single most informative feature. This is not surprising, given that it is a composite measure of affluence that closely reflects the income- and status-based criteria used to define the customer segments. Several \code{Household_Profile} categories and education-level indicators follow. Insurance-product features are notably absent from the top of the ranking, foreshadowing a pattern that appears again in both downstream notebooks.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/fig_mutual_information.png}
+\caption{Top 15 features by mutual information with \code{Customer_Type}. Demographic and household features dominate, while no insurance-product feature appears in the top 15.}
+\label{fig:mi}
+\end{figure}
+
+Mutual information shows \emph{which} features are associated with the target, but not \emph{how} the segments differ. Profiling the segments using the most strongly associated features, as a continuation of the original CoIL 2000 challenge's ``description'' task, makes these differences clearer (Figures~\ref{fig:power} and~\ref{fig:household}).
+
+\emph{Wealthy \& Affluent} has the highest mean purchasing-power class, although \emph{Middle-Class Families} is closer to it than the segment names might suggest. The larger difference is between these two groups and \emph{Seniors \& Retired} / \emph{Young \& Low-income}, which have substantially lower purchasing-power means.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/fig_purchasing_power.png}
+\caption{Mean purchasing-power class by customer segment.}
+\label{fig:power}
+\end{figure}
+
+The household-profile breakdown shows a clear pattern: four of the five segments are dominated by a single profile above 70\%---\emph{Middle-Class Families} by Average Family'' (71\%), \emph{Seniors \& Retired} by Retired and Religious'' (77\%), \emph{Wealthy \& Affluent} by Successful Hedonists'' (76\%), and \emph{Young \& Low-income} by Living Well'' (84\%). ``Driven Growers'' is the main exception, split between \emph{Middle-Class Families} (27\%) and \emph{Wealthy \& Affluent} (24\%).
+This strong overlap suggests that \code{Household_Profile} and \code{Customer_Type} capture closely related aspects of the same segmentation. As a result, the high mutual-information score for \code{Household_Profile} should be interpreted partly as structural overlap rather than entirely new predictive information.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_household_profile.png}
+\caption{Household-profile composition by customer segment. Each row sums to 1.0.}
+\label{fig:household}
+\end{figure}
+
+
+\subsection{Class Balancing}
+
+Class imbalance can make classification results misleading, since a model may achieve high overall accuracy by favouring the majority class while performing poorly on minority classes \cite{he2009learning}. To address the imbalance shown in Figure~\ref{fig:target-dist}, three balancing strategies were prepared alongside the untouched (``original'') training split (Figure~\ref{fig:balance}).
+
+The first was \textbf{SMOTE} \cite{chawla2002smote}, which synthetically oversamples the minority classes up to the size of the majority class. The second was \textbf{random under-sampling}, which reduces each class to the size of the smallest class. The third was a \textbf{hybrid} approach that oversamples smaller classes and undersamples larger ones to reach the median class size. This avoids the large amount of synthetic data required by SMOTE for the rarest class while also retaining more observations than full under-sampling.
+
+All four training-set variants were exported for both feature-set variants, giving eight training sets in total for Section~\ref{sec:classification}. A separate held-out test split was kept for each feature-set variant and was never resampled, ensuring that model evaluation always reflects the original class distribution.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/fig_class_balancing.png}
+\caption{Training-set class balance under each strategy (contribution-based variant shown; the count-based variant is identical because balancing is applied to the target only).}
+\label{fig:balance}
+\end{figure}
+
+\subsection{Preprocessing Summary}
+
+\begin{table}[H] 
+\centering 
+\begin{tabular}{L{7.5cm}C{3cm}C{3cm}} 
+\toprule \textbf{Stage} & \textbf{Rows} & \textbf{Columns} \\ \midrule 
+Raw data & 5{,}521 & 83 \\ 
+After dropping unresolved missing rows & 5{,}447 & 83 \\ 
+After dropping \code{Mobile_Home_Policies} & 5{,}447 & 82 \\ 
+After encoding (one-hot + ordinal + label) & 5{,}447 & 90 \\ 
+After dropping redundant collinear columns & 5{,}447 & 88 \\ \bottomrule \end{tabular} 
+\caption{Dataset shape through the preprocessing pipeline.} 
+\label{tab:preprocessing-shape} 
+\end{table}
+
+The main preprocessing decisions can be summarised as follows:
+
+\begin{itemize}
+\item The dataset was reduced from 5,521 rows and 83 columns to 5,447 rows and 88 columns, with only 1.3% of rows removed because of unresolved missing values.
+
+\item All 21 contribution/count product pairs were checked for internal consistency, addressing a one-pair gap identified in the earlier analysis on which this project builds.
+
+\item 322 exact duplicate rows (5.8%) were identified and retained because the sociodemographic fields are largely based on zip-area aggregates, meaning identical rows can represent different customers.
+
+\item The large number of apparent ``outliers'' in the demographic boxplots was treated as a consequence of applying the IQR rule to bounded 0--9 ordinal scales rather than as evidence of poor data quality.
+
+\item Two parallel feature-set variants were retained: contribution-based and count-based. Keeping both avoids assuming in advance that one representation will be more useful for the downstream models.
+
+\item \code{Purchasing_Power_Class} and several \code{Household_Profile} categories are the features most strongly associated with \code{Customer_Type}, ahead of the individual insurance-product fields.
+
+\item Four training-set variants (original, SMOTE, random under-sampling, and hybrid) were created for each feature-set variant and carried forward for comparison during modelling.
+\end{itemize}
+\newpage
+%% =============================================================================
+\section{Supervised Classification}
+\label{sec:classification}
+%% =============================================================================
+
+The second notebook (\code{02_classification_executed.ipynb}) compares five model families using both feature-set variants and, where applicable, the three class-balancing strategies introduced in Section~\ref{sec:preprocessing}: \textbf{k-Nearest Neighbors (KNN)} \cite{cover1967nearest}, \textbf{Support Vector Machines (SVM)} \cite{cortes1995support}, \textbf{Decision Tree} \cite{breiman1984classification}, \textbf{Random Forest} \cite{breiman2001random}, and a \textbf{Keras/TensorFlow MLP} trained using backpropagation \cite{rumelhart1986learning, abadi2016tensorflow}.
+
+\subsection{Modelling Approach}
+
+Class imbalance was handled differently across the model families. KNN and SVM were trained on the three resampled training sets from Section~\ref{sec:preprocessing} (SMOTE, under-sampling, and hybrid), while the Decision Tree, Random Forest, and MLP were trained on the original training split using \code{class_weight='balanced'} or the equivalent sample-weighting approach for the neural network.
+
+This is a genuine methodological inconsistency carried over from an earlier version of the analysis. It has been kept rather than changed retrospectively, but is documented here because the balancing method can affect the results and should be considered when comparing the models.
+
+Each model was tuned using 5-fold grid search on the training data and then evaluated once on the untouched test split for each feature-set variant. Performance was assessed using weighted accuracy, precision, recall, and F1, alongside one-vs-rest ROC and precision-recall curves. Permutation importance was also calculated, with SHAP explanations produced for a representative subset of models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_knn_tuning.png}
+\caption{KNN hyperparameter tuning: best cross-validated accuracy at each $k$, marginalised over the other hyperparameters, for the two dataset variants under SMOTE.}
+\label{fig:knn-tuning}
+\end{figure}
+
+For KNN, the grid search was restricted to \code{algorithm='brute'}. With 88 mostly discrete or ordinal features, tree-based neighbour-search methods such as \code{'ball_tree'} and \code{'kd_tree'} offered little practical benefit for this feature space, so exact brute-force search was used. The SVM grid included \code{kernel} $\in {\code{'linear'},\code{'rbf'}}$ but not \code{'poly'}. As discussed in Section~\ref{sec:svm-result}, the linear kernel was selected in every SVM search, suggesting that including the polynomial kernel would not have changed the outcome.
+
+\subsection{Results}
+
+\begin{table}[H] 
+\centering 
+\begin{tabular}{L{4.5cm}C{3.2cm}C{5.8cm}} \toprule \textbf{Model} & \textbf{Best weighted F1} & \textbf{Best configuration} \\ 
+\midrule 
+Support Vector Machine & \textbf{0.9808} & hybrid resampling, count-based \\ 
+Keras MLP & 0.9610 & class-weighted, count-based \\ 
+Random Forest & 0.9550 & class-weighted (both variants tie) \\ 
+KNN & 0.9220 & SMOTE, count-based \\ 
+Decision Tree & 0.9108 & class-weighted (both variants tie) \\ 
+\bottomrule 
+\end{tabular} 
+\caption{Best weighted-F1 test-set result achieved by each model family, across every dataset variant and balancing strategy tried.} \label{tab:model-results} 
+\end{table}
+
+The SVM was consistently the strongest model. Across all strategies and dataset variants, its weighted F1 ranged from 0.975 to 0.981 (Figure~\ref{fig:model-comparison}). KNN showed the greatest sensitivity to the balancing strategy, ranging from 0.836 with hybrid balancing on the contribution-based data to 0.922 with SMOTE on the count-based data.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_model_comparison.png}
+\caption{Best test-set weighted F1 achieved by each model and strategy combination across both dataset variants.}
+\label{fig:model-comparison}
+\end{figure}
+
+The Decision Tree and Random Forest produced identical predictions for the contribution-based and count-based variants, with the same weighted F1 to four decimal places. This suggests that both models are relying primarily on the shared demographic and household features rather than the way insurance-product variables are represented.
+
+\subsection{Best Model: Support Vector Machine}
+\label{sec:svm-result}
+
+The SVM was the strongest-performing model, achieving a weighted F1 of 0.9808 (Table~\ref{tab:model-results}). Its one-vs-rest ROC curves (Figure~\ref{fig:svm-roc}) show strong separation across all five segments, with the lowest AUC values (0.97--0.99) consistently occurring for \emph{Young \& Low-income}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_svm_confusion.png}
+\caption{SVM confusion matrices on the held-out test set using hybrid resampling, for the contribution-based (left) and count-based (right) feature sets. Most confusion occurs between \emph{Middle-Class Families} and \emph{Wealthy \& Affluent}.}
+\label{fig:svm-confusion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_svm_roc.png}
+\caption{One-vs-rest ROC curves for the SVM using SMOTE, shown for both dataset variants.}
+\label{fig:svm-roc}
+\end{figure}
+
+One of the clearest results from the SVM tuning was that \textbf{all six grid searches independently selected \code{kernel='linear'}}: three balancing strategies across two dataset variants. This suggests that the five customer segments are close to linearly separable in the available feature space. It also indicates that the exclusion of \code{'poly'} from the grid is unlikely to have affected the final result.
+
+\subsection{Feature Importance \& Explainability}
+
+Permutation importance \cite{breiman2001random, fisher2019all} for the SVM places \code{Household_Profile_Family with Grown-Ups}, \code{Purchasing_Power_Class}, and other \code{Household_Profile} categories at the top. Insurance-product features are much lower in the ranking, matching the mutual-information results from Section~\ref{sec:preprocessing}.
+
+SHAP \cite{lundberg2017unified} was calculated for a representative subset of models, including KNN and the Keras MLP. Because \code{KernelExplainer} is model-agnostic but computationally expensive, it was not run for every model and balancing combination. For KNN under SMOTE (Figure~\ref{fig:shap}), purchasing power and income-related features again account for most of the importance, while the product-usage variables form a much smaller tail.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/fig_shap_knn.png}
+\caption{Mean absolute SHAP value by feature for KNN using SMOTE.}
+\label{fig:shap}
+\end{figure}
+
+KNN's lower and more variable performance is also informative. Unlike the tree models and linear SVM, KNN uses distances across all features without learning which columns are more useful. With 88 features, many of which carry little information about the target, the stronger demographic signal can be diluted by less useful variables. The way each balancing strategy changes the local neighbourhoods may also explain why KNN performs noticeably differently across the three strategies. The feature-importance results also have a practical implication. The SVM's performance depends heavily on demographic and household-profile information.
+\newpage
+%% =============================================================================
+\section{Unsupervised Clustering}
+\label{sec:clustering}
+%% =============================================================================
+
+The third notebook (\code{03_clustering.ipynb}) asks a different question from the classification analysis: can unsupervised K-Means clustering \cite{macqueen1967some, lloyd1982least} recover anything close to the business-defined \code{Customer_Type} segments? It also asks what the clustering results tell us about how those segments are structured.
+
+The notebook uses the complete dataset from the first notebook, rather than only the training split, since clustering is exploratory rather than predictive. Each feature group is standardised separately before clustering so that variables with larger scales do not dominate the Euclidean distance used by K-Means.
+
+\subsection{Approach}
+
+Five feature groups were clustered separately: \textbf{Personal \& Household Info}, \textbf{Insurance Contributions}, \textbf{Number of Policies Held}, and two full feature sets combining personal information with either product representation.
+
+For each group, the number of clusters was assessed using both the elbow method and silhouette score \cite{rousseeuw1987silhouettes}. The resulting clusters were then compared with \code{Customer_Type} using Adjusted Rand Index (ARI) \cite{hubert1985comparing} and Adjusted Mutual Information (AMI) \cite{vinh2010information}, both at the statistically preferred $k$ and at $k=5$, matching the number of real customer segments. Cluster composition was also inspected directly.
+
+\subsection{Results by Feature Group}
+\label{sec:clustering-results}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_elbow_silhouette.png}
+\caption{Choosing $k$ for the Personal \& Household Info group: elbow method (left), silhouette score by $k$ (centre), and the silhouette diagram at the optimal $k=2$ (right).}
+\label{fig:elbow}
+\end{figure}
+
+Silhouette scoring selected $k=2$ for every feature group, while the elbow method selected $k=3$ in every case. Neither method therefore identified the five real segments as the natural number of clusters. For the Personal \& Household features, forcing $k=5$ reduces the silhouette score but almost doubles alignment with the target, increasing AMI from 0.181 to 0.323 and ARI from 0.120 to 0.277. This suggests that the demographic features do contain meaningful segment-related structure, even though five is not the most natural number of geometric clusters.
+
+\begin{table}[H] 
+\centering 
+\begin{tabular}{L{6.2cm}C{2.2cm}C{2.2cm}C{2.2cm}} 
+\toprule 
+\textbf{Feature group} & \textbf{ARI @ k=5} & \textbf{AMI @ k=5} & \textbf{Silhouette-optimal $k$} \\ 
+\midrule Full (Personal Info + Policy Counts) & \textbf{0.305} & \textbf{0.333} & 2 \\ 
+Personal \& Household Info & 0.277 & 0.323 & 2 \\ 
+Full (Personal Info + Contributions) & 0.286 & 0.321 & 2 \\ 
+Number of Policies Held & $-$0.009 & 0.007 & 2 \\ 
+Insurance Contributions & $-$0.005 & 0.005 & 2 \\ 
+\bottomrule \end{tabular} 
+\caption{Alignment with \code{Customer_Type} at $k=5$, by feature group. ARI/AMI of 0 indicates a partition no better than chance.} 
+\label{tab:clustering-results} 
+\end{table}
+
+The pattern in Table~\ref{tab:clustering-results} is clear: \textbf{feature sets containing personal and household information produce similar AMI values (0.32--0.33), while the product-only feature sets are effectively unrelated to the target}. The product-only groups actually produced higher silhouette scores, reaching around 0.67 in some cases, but this is misleading. Their highly uneven cluster sizes, such as 2,145/3,110/58/9/125, mainly reflect the large number of customers with zero or very few insurance products. K-Means is separating sparse product usage rather than identifying meaningful customer types. This gives the same conclusion for both product representations: \textbf{insurance contributions and policy counts carry very little information about customer segment, while demographic and household features carry most of the useful structure.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/fig_ami_ari.png}
+\caption{ARI and AMI against \code{Customer_Type} at $k=5$, by feature group. The difference between feature sets with and without demographic information is much larger than the difference between contribution- and count-based representations.}
+\label{fig:ami-ari}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/fig_cluster_composition.png}
+\caption{Cluster composition by \code{Customer_Type} at $k=5$ using the Personal \& Household Info group. Row percentages sum to 100.}
+\label{fig:composition}
+\end{figure}
+
+The strongest overall result combines personal and household information with policy counts (AMI = 0.333, ARI = 0.305). It produces a 93.8\%-pure \emph{Rural \& Low-income} cluster ($n=306$), a 58.3\%-pure \emph{Young \& Low-income} cluster ($n=846$), a 52.4\%-pure \emph{Seniors \& Retired} cluster ($n=934$), a second \emph{Rural \& Low-income} cluster with 72.5\% purity ($n=2{,}137$), and a mixed \emph{Middle-Class}/\emph{Wealthy} cluster (52.9\%/37.6\%, $n=1{,}224$).
+
+\subsection{Hierarchical Clustering}
+
+Ward-linkage \cite{ward1963hierarchical} dendrograms (Figure~\ref{fig:dendrograms}) provide a second view without requiring $k$ to be chosen in advance. The Personal \& Household tree contains 30 truncated leaves of relatively similar size, with the largest covering only around 11\% of customers. This suggests a gradual branching structure rather than a few dominant groups.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_dendrograms.png}
+\caption{Ward-linkage dendrograms (truncated to the last 30 merges) for each feature group.}
+\label{fig:dendrograms}
+\end{figure}
+
+The product-only dendrograms tell a different story. In both \emph{Insurance Contributions} and \emph{Number of Policies Held}, one or two leaves contain a very large share of the data. This is again likely to reflect customers holding zero or very few products, whose feature vectors are similar and therefore merge early under Ward linkage. It supports the conclusion from the K-Means results that the high silhouette scores for these feature groups are mainly a sparsity effect rather than evidence of meaningful customer types.
+
+\subsection{Key Findings}
+
+The clustering results suggest that \code{Customer_Type} is more likely to have been created from demographic or score-based rules than to represent naturally occurring Euclidean clusters. This is consistent with the mutual-information results in Section~\ref{sec:preprocessing}, where \code{Purchasing_Power_Class} and several \code{Household_Profile} categories were much more informative than individual insurance-product fields.
+
+Even the best unsupervised result, with AMI = 0.333, is only a moderate match. K-Means captures some of the broad structure of the segmentation but cannot reproduce it precisely. This is not necessarily a weakness of the clustering method; it reflects the fact that the target itself appears to be based on a business-defined segmentation rather than a simple geometric structure in the feature space.
+
+The clustering analysis therefore complements rather than replaces the supervised models. Classification can learn the existing segment labels very accurately, while clustering provides a useful check on whether those labels also correspond to natural groupings in the underlying customer data.
+
+
+\newpage
+%% =============================================================================
+\section{Cross-Notebook Synthesis}
+\label{sec:synthesis}
+%% =============================================================================
+
+The most notable finding in this project is not any single result, but the fact that four independent methods, based on different modelling assumptions, point to the same conclusion:
+
+\begin{enumerate}
+  \item Notebook 01's \textbf{mutual information} ranking (supervised and information-theoretic, with no model fitting) places \code{Purchasing_Power_Class} and \code{Household_Profile} categories at the top, while no insurance-product feature appears in the top 15.
+
+  \item Notebook 03's \textbf{clustering AMI/ARI} results (fully unsupervised) show near-zero alignment with \code{Customer_Type} when using insurance-product features alone. Feature sets that include demographics consistently produce AMI scores in the 0.32--0.33 range.
+
+  \item Notebook 02's \textbf{Decision Tree and Random Forest} predictions are identical for the contribution-based and count-based dataset variants. Both tree ensembles effectively ignore the product columns, regardless of how they are represented.
+
+  \item Notebook 02's \textbf{SVM permutation importance} (from the best-performing supervised model on the held-out test set) again ranks \code{Household_Profile} and \code{Purchasing_Power_Class} categories highest, with product features well below them.
+\end{enumerate}
+
+Taken together, an information-theoretic ranking, a fully unsupervised clustering method, two tree-based models, and the permutation importance of the best supervised model all point in the same direction. This consistency provides stronger evidence than any one method alone: \textbf{demographic and household-profile features contain most of the predictive signal for customer segment in this dataset, while insurance-product features, whether measured by spend band or policy count, contribute very little.}
+
+A second pattern also appears across the analyses. \emph{Middle-Class Families} and \emph{Wealthy \& Affluent} are consistently the hardest segments to distinguish. They have the closest purchasing-power means in Section~\ref{sec:preprocessing}, are not cleanly separated by K-Means in Section~\ref{sec:clustering}, and account for much of the confusion in the SVM confusion matrix (Figure~\ref{fig:svm-confusion}). In contrast, \emph{Rural \& Low-income} is consistently the easiest segment to distinguish.
+
+\newpage
+%% =============================================================================
+\section{Limitations \& Future Work}
+\label{sec:limitations}
+%% =============================================================================
+
+\begin{itemize}
+  \item \textbf{Distance metric.} K-Means' Euclidean-distance assumption is not ideal for a dataset that combines one-hot \code{Household_Profile} variables with ordinal demographic scores and 0--9 insurance bands. A Gower-distance-based method \cite{gower1971general}, such as K-Prototypes or K-Medoids \cite{huang1998extensions}, or a PCA \cite{jolliffe2002principal} pre-reduction step would be a useful next experiment for Section~\ref{sec:clustering}.
+
+  \item \textbf{Cluster-vs-confusion comparison.} A useful next step would be to compare the clustering notebook's per-cluster composition tables with the SVM's per-class confusion matrix for the same customers. This would show whether the segments that are difficult to separate in the clustering analysis, such as \emph{Middle-Class} vs.\ \emph{Wealthy} and \emph{Young \& Low-income}, are also the classes the best classifier struggles most to predict.
+
+  \item \textbf{Neural network search budget.} The Keras MLP hyperparameter search was reduced to fit the execution limits of the environment. In particular, \code{optimizer} was fixed to \code{'adam'} and \code{epochs} was capped at 30, rather than using the full grid originally specified. With more compute time, a wider search could be run, along with the permutation importance and SHAP analyses at their original sample and repeat settings.
+
+  \item \textbf{Balancing-strategy consistency.} As noted in Section~\ref{sec:classification}, KNN and SVM use resampling to address class imbalance, while the Decision Tree, Random Forest, and MLP use \code{class_weight}. These approaches are therefore not directly comparable. Running all five model families with both strategies would help determine whether KNN's sensitivity to the balancing method is a property of the algorithm itself or partly a result of always pairing it with resampling.
+
+  \item \textbf{Deployment-time feature availability.} The feature-importance results consistently show that demographic and household-profile variables are important for predicting customer segments. If these fields were unavailable at prediction time, for example for a new customer with only insurance-product history on file, performance would likely be substantially lower than the 97--98\% headline SVM results. A feature-availability ablation would therefore be useful before considering the pipeline production ready.
+\end{itemize}
+\newpage
+%% =============================================================================
+\section{Conclusion}
+%% =============================================================================
+
+Across the three notebooks, this project takes the customer data from its raw, imperfect state through preprocessing and modelling, and finally tests the resulting segmentation from a different, unsupervised perspective. The main modelling result is a Support Vector Machine achieving 98.1\% weighted F1 on the imbalanced 5-class target. However, the more important finding is what the different analyses reveal about that performance. Mutual information, clustering results, tree ensemble behaviour, and permutation importance all point to the same conclusion: demographic and household-profile features provide most of the predictive signal, while insurance-product usage contributes very little.
+
+The clustering results also provide an important qualification. Strong predictive performance does not necessarily mean that the customer segments form clear, naturally occurring groups in the underlying data. K-Means captures some of the overall structure (AMI $\approx$ 0.33), but does not reproduce the target segments particularly closely. This is consistent with the segments being defined by a business rule rather than emerging directly from the data.
+
+Overall, the project is intended to show more than that a model can achieve a high score. The comparisons between methods, documentation of the decisions made during preprocessing and modelling, and discussion of the limitations all help put the results into context. This makes the analysis more useful than simply reporting the most accurate model and treating its score as the final answer.
+
+\newpage
+%% =============================================================================
+\bibliographystyle{apalike}
+\bibliography{references}
+%% =============================================================================
+
+\end{document}
