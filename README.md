@@ -65,7 +65,6 @@ cluster purity in the best cases.
 notebooks/
   01_data_exploration_and_preprocessing.ipynb
   02_classification.ipynb
-  02_classification_executed.ipynb   # pre-run version with outputs, for quick viewing
   03_clustering.ipynb
 datasets/
   Insurance_Data.csv                 # raw data
@@ -97,9 +96,9 @@ Run in order — `01` builds the datasets that `02` and `03` both depend on:
 jupyter notebook notebooks/
 ```
 
-`02_classification_executed.ipynb` is a pre-run copy of `02` if you just
-want to read the results without re-running the (fairly slow) SVM grid
-searches yourself.
+`02_classification.ipynb` already includes its outputs, so you can read
+the results directly on GitHub without re-running the (fairly slow) SVM
+grid searches yourself.
 
 ## Known limitations
 
